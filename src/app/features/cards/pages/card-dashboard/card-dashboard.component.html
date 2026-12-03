@@ -1,0 +1,89 @@
+<section class="head">
+  <div>
+    <h1>Cards pré-homologação</h1>
+    <p class="muted">{{ total() }} {{ total() === 1 ? 'card ativo' : 'cards ativos' }}</p>
+  </div>
+  <button class="btn primary" (click)="criando.set(true)">+ Novo Card</button>
+</section>
+
+<form class="filtros" [formGroup]="filtros">
+  <input class="busca" formControlName="termo" placeholder="Buscar por código ou título..." aria-label="Buscar" />
+  <select formControlName="responsavel" aria-label="Responsável">
+    <option value="">Todos os responsáveis</option>
+    @for (r of responsaveis(); track r) { <option [value]="r">{{ r }}</option> }
+  </select>
+  <select formControlName="ambiente" aria-label="Ambiente">
+    <option value="">Todos os ambientes</option>
+    @for (a of ambientes; track a) { <option [value]="a">{{ a }}</option> }
+  </select>
+  <button type="button" class="btn" (click)="limparFiltros()" [disabled]="!temFiltro()">Limpar Filtros</button>
+</form>
+
+@if (erro()) { <div class="alert">{{ erro() }}</div> }
+
+@if (!carregando() && cards().length === 0 && !erro()) {
+  <div class="vazio">
+    @if (temFiltro()) {
+      <h3>Nenhum card encontrado</h3>
+      <p class="muted">Nenhum card corresponde aos filtros aplicados.</p>
+      <button class="btn" (click)="limparFiltros()">Limpar Filtros</button>
+    } @else {
+      <div class="icon">◆</div>
+      <h3>Nenhum card em andamento</h3>
+      <p class="muted">Cadastre o primeiro card para começar a rastrear PRs, snapshots e deploys.</p>
+      <button class="btn primary" (click)="criando.set(true)">+ Cadastrar primeiro card</button>
+    }
+  </div>
+} @else {
+  <div class="tabela-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Código</th><th>Título</th><th>Responsável</th><th>Status</th>
+          <th>Link do PR</th><th>Snapshot Atual</th><th>Ambiente</th><th>Última Atualização</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of cards(); track c.id) {
+          <tr>
+            <td class="mono code">{{ c.codigoCard }}</td>
+            <td class="titulo">{{ c.titulo }}</td>
+            <td>{{ c.responsavel }}</td>
+            <td><app-status-badge [status]="c.status" /></td>
+            <td>
+              @if (c.linkPr) {
+                <a class="pr" [href]="c.linkPr" target="_blank" rel="noopener noreferrer" title="Abrir Pull Request">⇅ PR</a>
+              } @else { <span class="muted">—</span> }
+            </td>
+            <td class="mono">{{ c.versaoSnapshot || '—' }}</td>
+            <td><app-ambiente-badge [ambiente]="c.ambienteAtual" /></td>
+            <td class="muted">{{ c.ultimaAtualizacao | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td class="acoes">
+              <button class="btn sm" (click)="historicoId.set(c.id)">Histórico</button>
+              <button class="btn sm" (click)="editando.set(c)">Atualizar / Deploy</button>
+              <button class="btn sm primary" (click)="homologando.set(c)">Enviar para Homologação</button>
+              <button class="btn sm danger" (click)="excluir(c)" [disabled]="excluindoId() !== null"
+                      [attr.aria-label]="'Excluir card ' + c.codigoCard">
+                {{ excluindoId() === c.id ? 'Excluindo...' : 'Excluir' }}
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (carregando()) { <div class="loading">Carregando...</div> }
+  </div>
+}
+
+@if (criando()) {
+  <app-card-create-modal (fechar)="criando.set(false)" (criado)="aoCriar($event)" />
+}
+@if (editando(); as card) {
+  <app-card-edit-modal [card]="card" (fechar)="editando.set(null)" (atualizado)="aoAtualizar($event)" />
+}
+@if (historicoId(); as id) {
+  <app-card-timeline-drawer [cardId]="id" (fechar)="historicoId.set(null)" />
+}
+@if (homologando(); as card) {
+  <app-card-homolog-dialog [card]="card" (fechar)="homologando.set(null)" (homologado)="aoHomologar($event)" />
+}
